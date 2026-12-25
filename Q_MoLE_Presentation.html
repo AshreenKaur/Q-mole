@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Q-MoLE: Extreme Edge-Compression</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Lato:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* 1. THE SETUP & CORE VARIABLES (LIGHT THEME) */
+        :root {
+            --bg-outer: #e2e8f0;
+            --slide-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --accent-blue: #0284c7;
+            --accent-green: #059669;
+            --accent-rose: #e11d48;
+            --border-color: #cbd5e1;
+            --card-bg: #f8fafc;
+            --thapar-red: #dc2626;
+            --shadow-color: rgba(0, 0, 0, 0.08);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-outer); 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            height: 100vh;
+            overflow: hidden; /* Prevents scrolling, making it act like a presentation */
+            font-family: 'Lato', sans-serif;
+        }
+
+        /* Presentation Wrapper */
+        #presentation-wrapper {
+            position: relative;
+            width: 1280px;
+            height: 720px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            border-radius: 16px;
+            overflow: hidden;
+            background: var(--slide-bg);
+        }
+
+        .slide-container {
+            display: none; /* Hidden by default */
+            align-items: center;
+            background-color: var(--slide-bg);
+            flex-direction: column;
+            height: 100%;
+            justify-content: flex-start;
+            padding: 50px 70px 70px 70px; 
+            position: absolute;
+            top: 0; left: 0; width: 100%;
+        }
+
+        .slide-container.active {
+            display: flex;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Academic Watermark */
+        .slide-container::after {
+            content: 'THAPAR INSTITUTE';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 150px;
+            font-weight: 700;
+            color: rgba(0, 0, 0, 0.03);
+            white-space: nowrap;
+            z-index: 0;
+            pointer-events: none;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        .slide-container > * { position: relative; z-index: 1; }
+
+        /* Navigation Controls */
+        .nav-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 70px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .nav-btn:hover {
+            background: var(--accent-blue);
+            color: white;
+            border-color: var(--accent-blue);
+        }
+
+        .nav-counter {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 600;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        /* 2. TYPOGRAPHY */
+        h1, h2, h3, h4 { font-family: 'Poppins', sans-serif; margin: 0; color: var(--text-main); }
+        p, li, .subtitle { color: var(--text-muted); }
+        
+        h1 { font-size: 64px; font-weight: 700; line-height: 1.2; margin-bottom: 20px; color: var(--text-main); }
+        .slide-title {
+            font-size: 40px; font-weight: 600; margin-bottom: 30px;
+            text-align: left; width: 100%; border-bottom: 2px solid var(--border-color); padding-bottom: 15px;
+            display: flex; justify-content: space-between; align-items: flex-end;
+        }
+
+        .slide-title .badge {
+            font-size: 16px; background: rgba(2, 132, 199, 0.1); color: var(--accent-blue);
+            padding: 5px 15px; border-radius: 20px; font-weight: 600; border: 1px solid rgba(2, 132, 199, 0.2);
+            margin-bottom: 5px;
+        }
+
+        .text-accent-blue { color: var(--accent-blue); }
+        .text-accent-green { color: var(--accent-green); }
+        .text-accent-rose { color: var(--accent-rose); }
+        .text-thapar { color: var(--thapar-red); }
+
+        h3 { font-size: 26px; font-weight: 600; margin-bottom: 15px; color: var(--text-main); }
+        p, li { font-size: 20px; line-height: 1.6; margin: 0 0 15px 0; color: var(--text-muted); }
+        .content-area { display: flex; flex-direction: column; flex-grow: 1; justify-content: center; width: 100%; }
+
+        /* Footer inside slide */
+        .slide-footer {
+            position: absolute;
+            bottom: 20px;
+            left: 70px;
+            width: calc(100% - 350px); /* Leave room for nav controls */
+            border-top: 1px solid var(--border-color);
+            padding-top: 15px;
+            font-size: 14px;
+            color: #94a3b8;
+            z-index: 10;
+        }
+
+        /* 3. LAYOUTS */
+        .title-layout { text-align: center; align-self: center; margin-top: auto; margin-bottom: auto; max-width: 1000px; }
+        .title-layout .subtitle { font-size: 24px; color: var(--text-muted); }
+        
+        .two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; width: 100%; align-items: center; }
+        .two-column.asym { grid-template-columns: 1.2fr 1fr; }
+        .two-column.tiled { align-items: stretch; }
+        .two-column.tiled > div { background-color: var(--card-bg); border-radius: 12px; border: 1px solid var(--border-color); padding: 35px; box-shadow: 0 4px 6px var(--shadow-color); }
+        .two-column.tiled h3 { color: var(--accent-blue); border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px; }
+
+        .tiled-content { display: flex; gap: 30px; justify-content: center; width: 100%; align-items: stretch; }
+        
+        .image-tile { flex: 1; text-align: center; background-color: var(--card-bg); padding: 25px 20px; border-radius: 12px; border: 1px solid var(--border-color); box-shadow: 0 4px 10px var(--shadow-color); transition: transform 0.2s; }
+        .image-tile:hover { transform: translateY(-5px); }
+        .image-tile h3 { color: var(--accent-blue); font-size: 22px; margin-bottom: 10px; }
+        .image-tile .icon { font-size: 45px; color: var(--accent-green); margin-bottom: 20px; }
+
+        .bullet-list { width: 100%; }
+        .bullet-list ul { list-style: none; margin: 0; padding: 0; }
+        .bullet-list li { margin-bottom: 20px; padding-left: 45px; position: relative; font-size: 20px; background: var(--card-bg); padding-top: 15px; padding-bottom: 15px; padding-right: 20px; border-radius: 8px; border: 1px solid var(--border-color); box-shadow: 0 2px 4px var(--shadow-color); color: var(--text-main); }
+        .bullet-list i { color: var(--accent-blue); font-size: 24px; left: 15px; position: absolute; top: 18px; }
+        .bullet-list strong { color: var(--text-main); font-weight: 700; }
+
+        /* Flowcharts (Light Theme Style) */
+        .flowchart { display: flex; align-items: center; justify-content: center; gap: 15px; background: var(--card-bg); padding: 30px; border-radius: 12px; border: 1px dashed var(--accent-blue); width: 100%; }
+        .flowchart .box { background: #ffffff; color: var(--text-main); padding: 15px 20px; border-radius: 6px; font-weight: 600; text-align: center; border: 2px solid var(--border-color); font-size: 16px; box-shadow: 0 4px 6px var(--shadow-color); }
+        .flowchart .box.highlight { background: #e0f2fe; border-color: var(--accent-blue); color: #0369a1; }
+        .flowchart .box.expert { background: #dcfce7; border-color: var(--accent-green); color: #047857; margin-bottom: 10px; }
+        .flowchart .box.inactive { background: #f1f5f9; border-color: #cbd5e1; color: #94a3b8; }
+        .flowchart .arrow { color: #94a3b8; font-size: 24px; font-weight: bold; }
+        .flowchart .column { display: flex; flex-direction: column; }
+
+        /* Matrix / Quadrant Layout */
+        .matrix { display: grid; grid-template-columns: 50px 1fr 1fr; grid-template-rows: 50px 1fr 1fr; gap: 10px; width: 100%; height: 400px; }
+        .matrix .axis-y { grid-column: 1; grid-row: 2 / 4; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-weight: 700; color: #64748b; letter-spacing: 2px; }
+        .matrix .axis-x { grid-column: 2 / 4; grid-row: 1; text-align: center; font-weight: 700; color: #64748b; letter-spacing: 2px; display: flex; align-items: flex-end; justify-content: space-around;}
+        .matrix .quadrant { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 25px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; box-shadow: inset 0 0 10px rgba(0,0,0,0.02);}
+        .matrix .quadrant h4 { font-size: 22px; color: var(--text-main); margin-bottom: 10px; }
+        .matrix .quadrant p { font-size: 16px; margin: 0; color: var(--text-muted); }
+        .matrix .quadrant.target { background: #dcfce7; border: 2px solid var(--accent-green); box-shadow: 0 4px 15px rgba(5, 150, 105, 0.2); position: relative; }
+        .matrix .quadrant.target::after { content: 'OUR NOVELTY'; position: absolute; top: -12px; background: var(--accent-green); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 12px; letter-spacing: 1px;}
+
+        /* Graphs & Charts */
+        .chart-container { background: var(--card-bg); padding: 30px; border-radius: 12px; border: 1px solid var(--border-color); width: 100%; box-shadow: 0 4px 10px var(--shadow-color);}
+        .svg-graph { width: 100%; height: 300px; }
+        
+        .bar-chart { display: flex; align-items: flex-end; justify-content: space-around; height: 250px; padding-top: 20px; border-bottom: 2px solid #94a3b8; border-left: 2px solid #94a3b8; padding-left: 20px; margin-bottom: 30px; position: relative;}
+        .bar-chart::before { content: 'Memory Footprint (MB)'; position: absolute; top: -10px; left: -15px; font-size: 14px; color: #64748b; font-weight: bold; transform: translateY(-100%); }
+        .bar-wrapper { display: flex; flex-direction: column; align-items: center; width: 30%; }
+        .bar { width: 100%; border-radius: 6px 6px 0 0; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; font-weight: 700; color: #fff; box-shadow: 0 -4px 10px rgba(0,0,0,0.1);}
+        .bar-label { margin-top: 15px; font-size: 18px; color: var(--text-main); text-align: center; font-weight: 700;}
+
+        /* Code Block (Light Theme) */
+        .code-block { background: #f1f5f9; padding: 25px; border-radius: 8px; font-family: 'Courier New', Courier, monospace; color: #0f172a; font-size: 18px; border: 1px solid var(--border-color); text-align: left; }
+        .code-block .comment { color: #64748b; font-style: italic; }
+        .code-block .keyword { color: var(--accent-rose); font-weight: bold; }
+        .code-block .function { color: var(--accent-blue); font-weight: bold; }
+
+        /* Formula Box */
+        .formula-box { background: #ffffff; padding: 20px; border-radius: 8px; border-left: 5px solid var(--accent-green); margin-bottom: 15px; font-family: 'Times New Roman', Times, serif; font-size: 26px; color: var(--text-main); font-weight: bold; letter-spacing: 1px; display: flex; align-items: center; gap: 20px; box-shadow: 0 2px 8px var(--shadow-color); border-top: 1px solid var(--border-color); border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);}
+        .formula-box .badge { font-family: 'Lato', sans-serif; font-size: 14px; background: var(--accent-green); color: white; padding: 4px 12px; border-radius: 6px; letter-spacing: normal; text-transform: uppercase; font-weight: 700;}
+
+        /* Weight Matrix Grid */
+        .weight-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 25px; }
+        .weight-cell { padding: 12px; text-align: center; border-radius: 6px; font-family: monospace; font-size: 14px; font-weight: 600; }
+        .weight-fp16 { background: #e2e8f0; color: #475569; border: 1px solid #cbd5e1; }
+        .weight-ternary-pos { background: var(--accent-blue); color: #fff; font-size: 18px; box-shadow: 0 2px 4px rgba(2, 132, 199, 0.3);}
+        .weight-ternary-neg { background: var(--accent-rose); color: #fff; font-size: 18px; box-shadow: 0 2px 4px rgba(225, 29, 72, 0.3);}
+        .weight-ternary-zero { background: #f1f5f9; color: #94a3b8; font-size: 18px; border: 2px dashed #cbd5e1; }
+
+    </style>
+</head>
+<body>
+
+<div id="presentation-wrapper">
+
+    <!-- Global Navigation Controls -->
+    <div class="nav-controls">
+        <button class="nav-btn" onclick="prevSlide()">❮ Prev</button>
+        <span class="nav-counter" id="slide-counter">1 / 10</span>
+        <button class="nav-btn" onclick="nextSlide()">Next ❯</button>
+    </div>
+
+    <!-- Slide 1: Introduction -->
+    <div class="slide-container active" id="slide1">
+        <div class="title-layout">
+            <div style="margin-bottom: 30px; display: flex; justify-content: center; align-items: center; gap: 20px;">
+                <div style="width: 70px; height: 70px; background: var(--thapar-red); border-radius: 10px; display: flex; justify-content: center; align-items: center; font-family: 'Poppins'; font-weight: 700; font-size: 38px; color: white; letter-spacing: -2px; box-shadow: 0 4px 10px rgba(220, 38, 38, 0.4);">ti</div>
+                <h3 style="color: var(--text-muted); font-size: 24px; font-weight: 700; letter-spacing: 2px;">M.TECH CAPSTONE DEFENSE</h3>
+            </div>
+            
+            <h1 style="color: var(--text-main);"><span class="text-accent-blue">Q-MoLE:</span> Extreme Edge-Compression</h1>
+            <p class="subtitle" style="font-size: 32px; color: var(--text-main); margin-bottom: 15px; font-weight: 700;">via 1.58-Bit LoRA Experts</p>
+            <p class="subtitle" style="font-size: 22px; color: var(--text-muted);">Bridging the Gap Between High-Performance AI and Edge Computing</p>
+            
+            <div style="margin-top: 50px; padding-top: 30px; border-top: 2px solid var(--border-color); background: var(--card-bg); border-radius: 12px; padding: 30px; box-shadow: 0 4px 15px var(--shadow-color);">
+                <p style="font-size: 24px; color: var(--text-main); font-weight: 700; margin-bottom: 5px;">Thapar Institute of Engineering & Technology</p>
+                <p style="font-size: 18px; color: var(--text-muted); margin-bottom: 30px;">Under the esteemed guidance of: <strong style="color:var(--accent-green);">Dr. Ashima Khosla</strong></p>
+                <div style="display: flex; gap: 50px; justify-content: center;">
+                    <div style="text-align: center;">
+                        <p style="font-weight: 700; color: var(--text-main); font-size: 18px; margin: 0;">Ashreen Kaur</p>
+                        <p style="color: var(--accent-blue); font-size: 15px; font-weight: 600; margin: 0;">8025340008</p>
+                    </div>
+                    <div style="text-align: center;">
+                        <p style="font-weight: 700; color: var(--text-main); font-size: 18px; margin: 0;">Himanshu Sharma</p>
+                        <p style="color: var(--accent-blue); font-size: 15px; font-weight: 600; margin: 0;">8025340017</p>
+                    </div>
+                    <div style="text-align: center;">
+                        <p style="font-weight: 700; color: var(--text-main); font-size: 18px; margin: 0;">Ishaan Vashisth</p>
+                        <p style="color: var(--accent-blue); font-size: 15px; font-weight: 600; margin: 0;">8025340019</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | Introduction</div>
+    </div>
+
+    <!-- Slide 2: Defining Q-MoLE & Core Concept -->
+    <div class="slide-container" id="slide2">
+        <h2 class="slide-title">
+            <span>Defining Q-MoLE & Architecture</span>
+            <span class="badge">System Overview</span>
+        </h2>
+        <div class="content-area">
+            <div class="two-column asym">
+                <div>
+                    <p style="font-size: 22px;"><strong>Q-MoLE</strong>: <strong>Q</strong>uantized <strong>M</strong>ixture <strong>o</strong>f <strong>L</strong>oRA <strong>E</strong>xperts.</p>
+                    <p style="font-weight: 700; color: var(--text-main); margin-top: 20px;">Architectural Paradigm:</p>
+                    <div class="bullet-list" style="margin-top: 15px;">
+                        <ul>
+                            <li><i class="fa-solid fa-lock" style="color:var(--text-muted);"></i><strong>Frozen Backbone:</strong> Retain the pre-trained Llama-2-7b core to preserve fundamental linguistic capabilities.</li>
+                            <li><i class="fa-solid fa-microchip"></i><strong>1.58-bit Experts:</strong> Attach highly compressed, domain-specific sub-networks (Ternary weights).</li>
+                            <li><i class="fa-solid fa-route"></i><strong>Top-2 Router:</strong> A lightweight gating network (< 1M params) that dynamically activates only the relevant experts per token.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="flowchart" style="flex-direction: column;">
+                    <div class="box" style="width: 100%; background: #f8fafc; border-style: dashed; color: #475569;">Input Tokens (X)</div>
+                    <div class="arrow">↓</div>
+                    <div class="box" style="width: 100%; background: #e2e8f0; color: #0f172a;">Frozen Llama-2-7B Backbone</div>
+                    <div class="arrow">↓</div>
+                    <div class="box highlight" style="width: 100%;">Top-2 MLP Gating Network</div>
+                    <div class="arrow">↓</div>
+                    <div style="display: flex; gap: 10px; width: 100%;">
+                        <div class="box expert" style="font-size: 13px; flex:1; padding: 15px 10px;">Expert A<br><small style="font-family: monospace;">[-1,0,1]</small></div>
+                        <div class="box expert" style="font-size: 13px; flex:1; padding: 15px 10px;">Expert B<br><small style="font-family: monospace;">[-1,0,1]</small></div>
+                        <div class="box expert" style="font-size: 13px; flex:1; padding: 15px 10px;">Expert C<br><small style="font-family: monospace;">[-1,0,1]</small></div>
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="box" style="width: 100%; background: #f8fafc; border-style: dashed; color: #475569;">Aggregated Output (Z)</div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | Architecture Overview</div>
+    </div>
+
+    <!-- Slide 3: The Problem -->
+    <div class="slide-container" id="slide3">
+        <h2 class="slide-title">
+            <span>The Problem: Catastrophic Interference</span>
+            <span class="badge">Motivation</span>
+        </h2>
+        <div class="content-area">
+            <div class="two-column asym">
+                <div>
+                    <h3>The "General Doctor" Illusion</h3>
+                    <p>Standard dense AI models attempt to cram all knowledge domains into a single, shared parameter space. For an edge device, using a smaller monolithic model leads to severe degradation.</p>
+                    <h3 style="margin-top: 30px;"><span style="color:var(--accent-rose);">Catastrophic Interference</span></h3>
+                    <p>When multi-domain learning (Math, Code, Language) is forced onto limited capacity, gradients clash. Math logic overwrites Python syntax, leading to hallucinations and unreliable outputs.</p>
+                </div>
+                <div class="chart-container" style="text-align: center; background: white;">
+                    <h4 style="color: var(--text-main); margin-bottom: 15px;">Model Accuracy vs. Number of Tasks</h4>
+                    <svg viewBox="0 0 400 250" class="svg-graph">
+                        <line x1="40" y1="210" x2="380" y2="210" stroke="#94a3b8" stroke-width="2"/>
+                        <line x1="40" y1="20" x2="40" y2="210" stroke="#94a3b8" stroke-width="2"/>
+                        <text x="200" y="240" fill="#64748b" font-size="12" font-weight="bold" text-anchor="middle" font-family="Lato">Number of Domains / Tasks</text>
+                        <text x="15" y="115" fill="#64748b" font-size="12" font-weight="bold" text-anchor="middle" transform="rotate(-90, 15, 115)" font-family="Lato">Accuracy (%)</text>
+                        
+                        <line x1="40" y1="160" x2="380" y2="160" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4"/>
+                        <line x1="40" y1="110" x2="380" y2="110" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4"/>
+                        <line x1="40" y1="60" x2="380" y2="60" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4"/>
+
+                        <path d="M 40 50 Q 150 70, 250 140 T 380 190" fill="none" stroke="#e11d48" stroke-width="3"/>
+                        <circle cx="380" cy="190" r="5" fill="#e11d48"/>
+                        <text x="370" y="180" fill="#e11d48" font-size="12" text-anchor="end" font-weight="bold">Dense AI</text>
+
+                        <path d="M 40 40 Q 150 45, 250 50 T 380 55" fill="none" stroke="#059669" stroke-width="3"/>
+                        <circle cx="380" cy="55" r="5" fill="#059669"/>
+                        <text x="370" y="45" fill="#059669" font-size="12" text-anchor="end" font-weight="bold">MoE Specialists</text>
+                    </svg>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | Core Problem</div>
+    </div>
+
+    <!-- Slide 4: The Solution (MoE Specialists) -->
+    <div class="slide-container" id="slide4">
+        <h2 class="slide-title">
+            <span>The Solution: Modular Specialists</span>
+            <span class="badge">Methodology</span>
+        </h2>
+        <div class="content-area">
+            <p style="text-align: center; max-width: 900px; margin: 0 auto 40px auto; font-size: 22px;">Complete domain isolation prevents interference. <strong>Mixture of Experts (MoE)</strong> architecture routes tasks to dedicated sub-networks, ensuring high accuracy while inactive experts "sleep" to conserve compute.</p>
+            
+            <div class="flowchart" style="padding: 50px; background: white;">
+                 <div class="box" style="background: #f8fafc; border-color: #cbd5e1;">Prompt:<br><span style="color:var(--accent-blue); font-family: monospace;">"def sort_array(x):"</span></div>
+                 <div class="arrow">→</div>
+                 <div class="box highlight" style="padding: 20px 30px; font-size: 18px;">Receptionist<br><small style="color: #0284c7; font-weight: normal;">(Top-2 Router evaluates Token)</small></div>
+                 <div class="arrow" style="margin: 0 15px;">→</div>
+                 <div class="column" style="gap: 15px;">
+                      <div class="box inactive">Math Expert (Sleep)</div>
+                      <div class="box expert" style="transform: scale(1.05); box-shadow: 0 4px 15px rgba(5, 150, 105, 0.3);">Code Expert (Active)</div>
+                      <div class="box inactive">Story Expert (Sleep)</div>
+                 </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | The MoE Approach</div>
+    </div>
+
+    <!-- Slide 5: The Metaphor (Pocket Specialists) -->
+    <div class="slide-container" id="slide5">
+        <h2 class="slide-title">
+            <span>The "Pocket Specialists" Benchmark</span>
+            <span class="badge">Dataset Configuration</span>
+        </h2>
+        <div class="content-area">
+            <p style="text-align: center; margin-bottom: 30px; font-size: 22px;">We replace monolithic doctors with <strong>microscopic cheat sheets</strong>. To validate routing and specialization, we engineered the 3,000-sample <strong>Edge-Expert Benchmark</strong>.</p>
+            <div class="tiled-content">
+                <div class="image-tile">
+                    <div class="icon"><i class="fa-solid fa-square-root-variable"></i></div>
+                    <h3 class="text-accent-green">Expert A: Logic</h3>
+                    <p style="font-size: 16px; margin-bottom: 10px; color: var(--text-main);">Dataset: <strong>GSM8K</strong></p>
+                    <p style="font-size: 15px; color: var(--text-muted);">Evaluates multi-step logical deduction for mathematical word problems.</p>
+                    <div style="background: #e2e8f0; color: #0f172a; padding: 10px; border-radius: 6px; font-size: 13px; font-weight: 700; margin-top: 20px;">1,000 Curated Samples</div>
+                </div>
+                <div class="image-tile">
+                    <div class="icon"><i class="fa-solid fa-code"></i></div>
+                    <h3 class="text-accent-green">Expert B: Syntax</h3>
+                    <p style="font-size: 16px; margin-bottom: 10px; color: var(--text-main);">Dataset: <strong>MBPP</strong></p>
+                    <p style="font-size: 15px; color: var(--text-muted);">Evaluates accurate Python function completion and algorithmic reasoning.</p>
+                    <div style="background: #e2e8f0; color: #0f172a; padding: 10px; border-radius: 6px; font-size: 13px; font-weight: 700; margin-top: 20px;">1,000 Curated Samples</div>
+                </div>
+                <div class="image-tile">
+                    <div class="icon"><i class="fa-solid fa-book-open"></i></div>
+                    <h3 class="text-accent-green">Expert C: Creative</h3>
+                    <p style="font-size: 16px; margin-bottom: 10px; color: var(--text-main);">Dataset: <strong>TinyStories</strong></p>
+                    <p style="font-size: 15px; color: var(--text-muted);">Evaluates narrative fluency, grammar, and synthetic creativity coherence.</p>
+                    <div style="background: #e2e8f0; color: #0f172a; padding: 10px; border-radius: 6px; font-size: 13px; font-weight: 700; margin-top: 20px;">1,000 Curated Samples</div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | Training Data</div>
+    </div>
+
+    <!-- Slide 6: Extreme Compression -->
+    <div class="slide-container" id="slide6">
+        <h2 class="slide-title">
+            <span>Extreme Compression: The 1.58-Bit Edge</span>
+            <span class="badge">Architecture Innovation</span>
+        </h2>
+        <div class="content-area">
+            <div class="two-column asym">
+                <div class="bullet-list">
+                    <ul>
+                        <li>
+                            <i class="fa-solid fa-microchip"></i>
+                            <strong>Ternary Quantization:</strong> Our up-projection matrices (W<sub>up</sub>) discard heavy decimals. Weights are strictly constrained to: <strong>{-1, 0, 1}</strong>.
+                        </li>
+                        <li>
+                            <i class="fa-solid fa-calculator"></i>
+                            <strong>The Mathematical Bound:</strong> Three possible states require exactly <strong style="color:var(--accent-green);">log₂(3) ≈ 1.58 bits</strong> of memory per parameter.
+                        </li>
+                        <li>
+                            <i class="fa-solid fa-bolt"></i>
+                            <strong>Multiplication-Free Inference:</strong> Matrix multiplications degrade into highly efficient integer addition and subtraction, slashing energy consumption.
+                        </li>
+                    </ul>
+                </div>
+                <div class="chart-container" style="background: white;">
+                    <h4 style="color: var(--text-main); text-align: center; margin-bottom: 25px;">Weight Matrix Representation</h4>
+                    
+                    <p style="font-size: 14px; color: var(--text-muted); font-weight: 700; margin: 0 0 10px 0;">Standard 16-Bit Expert (FP16):</p>
+                    <div class="weight-grid">
+                        <div class="weight-cell weight-fp16">0.4321</div>
+                        <div class="weight-cell weight-fp16">-0.876</div>
+                        <div class="weight-cell weight-fp16">0.0012</div>
+                        <div class="weight-cell weight-fp16">0.9923</div>
+                    </div>
+
+                    <p style="font-size: 14px; color: var(--text-muted); font-weight: 700; margin: 20px 0 10px 0;">Q-MoLE Expert (1.58-Bit):</p>
+                    <div class="weight-grid">
+                        <div class="weight-cell weight-ternary-pos">1</div>
+                        <div class="weight-cell weight-ternary-neg">-1</div>
+                        <div class="weight-cell weight-ternary-zero">0</div>
+                        <div class="weight-cell weight-ternary-pos">1</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | 1.58-Bit Quantization</div>
+    </div>
+
+    <!-- Slide 7: Defining Q-MoLE Novelty -->
+    <div class="slide-container" id="slide7">
+        <h2 class="slide-title">
+            <span>Defining Q-MoLE Novelty</span>
+            <span class="badge">Research Gap</span>
+        </h2>
+        <div class="content-area">
+            <div class="two-column asym">
+                <div>
+                    <h3>The Giants Before Us</h3>
+                    <p><strong>HMoRA (ICLR 2025):</strong> Validated Mixture-of-LoRA experts for specialization, but relied strictly on heavy <strong style="color: var(--accent-rose);">16-bit precision</strong>.</p>
+                    <p style="margin-bottom: 30px;"><strong>BitNet (2024):</strong> Validated 1.58-bit models, but requires training massive <strong style="color: var(--accent-rose);">dense brains from scratch</strong>.</p>
+                    
+                    <div style="border-left: 5px solid var(--accent-green); padding-left: 20px; background: #f0fdf4; padding: 20px; border-radius: 0 8px 8px 0;">
+                        <h3 style="color: var(--accent-green); margin-bottom: 10px;">The Innovation Intersection</h3>
+                        <p style="font-size: 18px; color: var(--text-main); margin: 0; font-weight: 600;">We are the first to propose <strong>1.58-bit LoRA Experts</strong>, fusing MoE modularity with extreme ternary efficiency for downstream fine-tuning.</p>
+                    </div>
+                </div>
+                
+                <div class="matrix">
+                    <div class="axis-x">
+                        <span>Dense Models</span>
+                        <span>Mixture of Experts</span>
+                    </div>
+                    <div class="axis-y">Precision Level</div>
+                    
+                    <div class="quadrant">
+                        <h4 style="color: var(--text-muted);">Standard LLM</h4>
+                        <p>Llama-2, GPT-4<br>(16-bit Dense)</p>
+                    </div>
+                    <div class="quadrant">
+                        <h4 style="color: var(--accent-blue);">HMoRA</h4>
+                        <p style="color: var(--text-main); font-weight: 600;">Specialized, but heavy<br>(16-bit MoE)</p>
+                    </div>
+                    <div class="quadrant">
+                        <h4 style="color: var(--accent-blue);">BitNet b1.58</h4>
+                        <p style="color: var(--text-main); font-weight: 600;">Efficient, needs pre-training<br>(1-bit Dense)</p>
+                    </div>
+                    <div class="quadrant target">
+                        <h4 style="color: var(--accent-green); font-size: 26px;">Q-MoLE</h4>
+                        <p style="color: var(--text-main); font-weight: 700;">Ultra-efficient, modular<br>(1.58-bit MoE)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | The Novelty</div>
+    </div>
+
+    <!-- Slide 8: Technical Deep Dive -->
+    <div class="slide-container" id="slide8">
+        <h2 class="slide-title">
+            <span>Technical Mechanics: QAT & STE</span>
+            <span class="badge">Optimization</span>
+        </h2>
+        <div class="content-area">
+            <p style="margin-bottom: 25px; font-size: 22px;">Standard backpropagation fails on discrete numbers (-1, 0, 1) because the derivative of a step function is zero. We employ advanced optimization strategies.</p>
+            
+            <div class="two-column" style="grid-template-columns: 1fr 1.2fr; align-items: stretch;">
+                <div class="bullet-list" style="display:flex; flex-direction:column; justify-content:center;">
+                    <ul>
+                        <li><i class="fa-solid fa-graduation-cap"></i><strong>QAT (Quantization-Aware Training):</strong> Simulates extreme rounding errors during the forward pass, forcing the AI to adapt its latent weights.</li>
+                        <li><i class="fa-solid fa-wand-magic-sparkles"></i><strong>STE (Straight-Through Estimator):</strong> A gradient approximation technique. It mathematically bridges the non-differentiable gap during the backward pass.</li>
+                    </ul>
+                </div>
+                
+                <div style="width: 100%;">
+                    <p style="font-weight: 700; margin-bottom: 10px; color: var(--accent-blue);">PyTorch Implementation (STE):</p>
+                    <div class="code-block">
+                        <span class="comment"># Straight-Through Estimator (STE) Logic</span><br><br>
+                        <span class="keyword">def</span> <span class="function">quantize_ternary</span>(W):<br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># 1. Forward pass: Snap to -1, 0, or 1</span><br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;W_quant = <span class="function">torch.round</span>(W).clamp(-1, 1)<br><br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># 2. Backward pass: Detach rounding step</span><br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;<span class="comment"># Mathematically: ∂W_quant / ∂W ≈ 1</span><br>
+                        &nbsp;&nbsp;&nbsp;&nbsp;<span class="keyword">return</span> (W_quant - W).<span class="function">detach</span>() + W
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | Training Mechanics</div>
+    </div>
+
+    <!-- Slide 9: Loss Composition & Expected Results -->
+    <div class="slide-container" id="slide9">
+        <h2 class="slide-title">
+            <span>Loss Composition & Target Impact</span>
+            <span class="badge">Evaluation metrics</span>
+        </h2>
+        <div class="content-area">
+            <div class="two-column">
+                <div>
+                    <div class="formula-box">
+                        <span class="badge">Total Loss</span>
+                        <span>L = L<sub>LM</sub> + λL<sub>aux</sub></span>
+                    </div>
+                    <div class="formula-box" style="border-left-color: var(--accent-blue);">
+                        <span class="badge" style="background: var(--accent-blue);">Aux Loss</span>
+                        <span style="color: var(--accent-blue);">L<sub>aux</sub> = γ<sub>b</sub>L<sub>blc</sub> + γ<sub>c</sub>H(g)</span>
+                    </div>
+                    
+                    <div style="background: var(--card-bg); padding: 20px; border-radius: 8px; border: 1px solid var(--border-color); margin-top: 20px;">
+                        <p style="font-size: 18px; margin: 0 0 10px 0;"><strong>L<sub>LM</sub> (Language Loss):</strong> Ensures base comprehension.</p>
+                        <p style="font-size: 18px; margin: 0 0 10px 0;"><strong>L<sub>blc</sub> (Load Balancing):</strong> Prevents "expert collapse" by forcing even utilization across experts.</p>
+                        <p style="font-size: 18px; margin: 0;"><strong>H(g) (Entropy):</strong> Enforces routing certainty and decisive expert selection.</p>
+                    </div>
+                </div>
+
+                <div class="chart-container" style="background: white;">
+                    <h4 style="text-align: center; color: var(--text-main); margin-bottom: 25px;">Memory Footprint per Expert <span style="font-weight: 400; color: var(--text-muted);">(r=64, d=4096)</span></h4>
+                    <div class="bar-chart">
+                        <div class="bar-wrapper">
+                            <div class="bar" style="height: 90%; background: linear-gradient(180deg, #64748b, #334155); border: 1px solid #475569;">~50 MB</div>
+                            <div class="bar-label">HMoRA<br><small style="color: var(--text-muted); font-weight: normal;">(16-Bit)</small></div>
+                        </div>
+                        <div class="bar-wrapper">
+                            <div class="bar" style="height: 15%; background: linear-gradient(180deg, #34d399, #059669); border: 1px solid #047857; box-shadow: 0 -4px 15px rgba(5, 150, 105, 0.3);">~3.1 MB</div>
+                            <div class="bar-label" style="color: var(--accent-green);">Q-MoLE<br><small style="font-weight: normal;">(1.58-Bit)</small></div>
+                        </div>
+                    </div>
+                    <p style="text-align: center; font-size: 16px; font-weight: 700; color: var(--text-main); margin:0;">Theoretical ~16x Compression Ratio</p>
+                </div>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | Evaluation & Metrics</div>
+    </div>
+
+    <!-- Slide 10: Conclusion & Publication Potential -->
+    <div class="slide-container" id="slide10">
+        <h2 class="slide-title">
+            <span>Conclusion & Future Scope</span>
+            <span class="badge">Defense Summary</span>
+        </h2>
+        <div class="content-area">
+            <div class="two-column tiled" style="align-items: start;">
+                <div style="border-top: 5px solid var(--accent-green); background: white;">
+                    <h3 style="color: var(--accent-green);"><i class="fa-solid fa-flag-checkered" style="margin-right: 10px;"></i> Conclusion</h3>
+                    <p>Q-MoLE effectively dismantles the edge memory wall. By quantizing specialists to 1.58-bits via STE and routing them dynamically, we enable multi-domain, highly specialized intelligence on severe hardware constraints.</p>
+                    <p>The architecture guarantees isolation of logic (Math) from syntax (Code), eliminating catastrophic interference while requiring a fraction of the RAM.</p>
+                </div>
+                <div style="border-top: 5px solid var(--accent-blue); background: white;">
+                    <h3 style="color: var(--accent-blue);"><i class="fa-solid fa-book-open" style="margin-right: 10px;"></i> Publication Potential</h3>
+                    <p>This work targets a definitive research gap at the intersection of PEFT, MoE, and Ternary Quantization.</p>
+                    <p>Demonstrating proof of specialization and extreme memory reduction positions this architecture as a highly novel, publishable contribution for Edge AI and Efficient LLM computing workshops.</p>
+                </div>
+            </div>
+            
+            <div style="text-align: center; margin-top: 40px; padding: 20px; background: var(--card-bg); border-radius: 12px; border: 1px solid var(--border-color);">
+                <h2 style="font-size: 48px; color: var(--text-main); margin-bottom: 5px;">Thank You</h2>
+                <p style="color: var(--accent-blue); font-size: 22px; font-weight: 700; margin: 0;">Questions & Discussion</p>
+            </div>
+        </div>
+        <div class="slide-footer">Q-MoLE: Extreme Edge-Compression | Final Summary</div>
+    </div>
+
+</div>
+
+<!-- Interactive Presentation Logic -->
+<script>
+    let currentSlide = 0;
+    const slides = document.querySelectorAll('.slide-container');
+    const counterDisplay = document.getElementById('slide-counter');
+
+    function updatePresentation() {
+        slides.forEach((slide, index) => {
+            if (index === currentSlide) {
+                slide.classList.add('active');
+            } else {
+                slide.classList.remove('active');
+            }
+        });
+        counterDisplay.innerText = `${currentSlide + 1} / ${slides.length}`;
+    }
+
+    function nextSlide() {
+        if (currentSlide < slides.length - 1) {
+            currentSlide++;
+            updatePresentation();
+        }
+    }
+
+    function prevSlide() {
+        if (currentSlide > 0) {
+            currentSlide--;
+            updatePresentation();
+        }
+    }
+
+    // Keyboard Navigation
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+            nextSlide();
+        } else if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+            prevSlide();
+        }
+    });
+
+    // Initialize
+    updatePresentation();
+</script>
+
+</body>
+</html>
